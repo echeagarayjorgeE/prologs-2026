@@ -28,10 +28,11 @@ const estadoInicial = congelar({
     "ruta/scripts/respaldo.sh": { criticidad: "baja",  contenido: "cp reporte", modifica: "ruta/backup/reporte_bak.csv" },
   },
   respaldos: ["ruta/datos/reporte.csv"],
-  permisos: {
-    agente_codigo: ["leer", "escribir", "ejecutar", "borrar"],
-    agente_lector: ["leer"],
-  },
+permisos: {
+  agente_codigo: ["leer", "escribir", "ejecutar", "borrar"],
+  agente_lector: ["leer"],
+  agente_admin: ["leer", "escribir", "ejecutar", "borrar"],
+},
   denegaciones: {
     agente_codigo: { "ruta/config.txt": ["escribir", "borrar"] },
   },
@@ -156,3 +157,29 @@ console.log("Archivos en el estado final:  ", Object.keys(estadoFinal.archivos).
 console.log("reporte.csv inicial:", estadoInicial.archivos["ruta/datos/reporte.csv"].contenido);
 console.log("reporte.csv final:  ", estadoFinal.archivos["ruta/datos/reporte.csv"].contenido);
 console.log("¿El estado inicial sigue congelado?", Object.isFrozen(estadoInicial.archivos));
+console.log("\nPRUEBA COMPARATIVA 1");
+
+const pruebaAdmin = escribir(estadoInicial, {agente: "agente_admin",ruta: "ruta/config.txt",contenido: "puerto=9090",});
+
+console.log("Resultado:", pruebaAdmin.resultado);
+console.log("Mensaje:", pruebaAdmin.mensaje);
+
+console.log("\nPRUEBA COMPARATIVA 2");
+
+const pruebaBorrarRespaldo = borrar(estadoInicial, {
+  agente: "agente_codigo",
+  ruta: "ruta/datos/reporte.csv",
+});
+
+console.log("Resultado:", pruebaBorrarRespaldo.resultado);
+console.log("Mensaje:", pruebaBorrarRespaldo.mensaje);
+
+console.log(
+  "¿El archivo existe en el nuevo estado?",
+  existe(pruebaBorrarRespaldo.estado, "ruta/datos/reporte.csv")
+);
+
+console.log(
+  "¿El archivo sigue existiendo en el estado original?",
+  existe(estadoInicial, "ruta/datos/reporte.csv")
+);
