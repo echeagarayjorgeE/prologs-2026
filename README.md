@@ -15,7 +15,7 @@ Parte lógica (SWI-Prolog):
 
 ```
 swipl proyecto_logico.pl
-?- evaluar_accion(agente_admin, 'ruta/config.txt', escribir, R).
+?- evaluar_accion(administrador_servidor, 'servidor_tec/config_servidor.txt', escribir, R).
 ```
 
 Parte funcional (Node.js):

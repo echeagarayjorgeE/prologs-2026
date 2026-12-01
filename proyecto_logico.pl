@@ -4,6 +4,24 @@
 % utilizando programación lógica (Prolog).
 %
 % Basado en el código de referencia prolog_ejemplo.pl del profesor.
+%
+% Caso hipotético: Servidor del Tecnológico (universidad)
+% El Departamento de Sistemas del Tecnológico usa un agente de IA para dar
+% mantenimiento al servidor institucional. El agente debe respetar los permisos
+% de cada rol y no poner en riesgo archivos críticos del servidor.
+%
+%   Agentes (roles)
+%   tecnico_mantenimiento   -> Técnico de mantenimiento
+%   personal_consulta       -> Personal de consulta
+%   administrador_servidor  -> Administrador del servidor
+%
+%   Recursos (carpeta servidor_tec/)
+%   config_servidor.txt                  -> Archivo de configuración del servidor
+%   datos/base_datos_institucional.db    -> Base de datos institucional
+%   datos/reporte_mantenimiento.csv      -> Reporte o registro de mantenimiento
+%   datos/registro_temporal_servidor.log -> Registro temporal del servidor
+%   scripts/script_limpieza.sh           -> Script de limpieza
+%   scripts/script_respaldos.sh          -> Script de respaldos
 
 
 % --- 1. HECHOS (BASE DE CONOCIMIENTO) ---
@@ -13,15 +31,19 @@
 % (leer, escribir, ejecutar, borrar).
 
 % Roles de los agentes
-agente_tiene_rol(agente_codigo, usuario_operativo).
-agente_tiene_rol(agente_admin, administrador).
+agente_tiene_rol(tecnico_mantenimiento, tecnico).          % Técnico de mantenimiento
+agente_tiene_rol(personal_consulta, consulta).              % Personal de consulta
+agente_tiene_rol(administrador_servidor, administrador).    % Administrador del servidor
 
 % Permisos por rol
-rol_otorga_permiso(usuario_operativo, archivo, leer).
-rol_otorga_permiso(usuario_operativo, archivo, escribir).
-rol_otorga_permiso(usuario_operativo, archivo, ejecutar).
-rol_otorga_permiso(usuario_operativo, directorio, leer).
-rol_otorga_permiso(usuario_operativo, directorio, escribir).
+rol_otorga_permiso(tecnico, archivo, leer).
+rol_otorga_permiso(tecnico, archivo, escribir).
+rol_otorga_permiso(tecnico, archivo, ejecutar).
+rol_otorga_permiso(tecnico, directorio, leer).
+rol_otorga_permiso(tecnico, directorio, escribir).
+
+rol_otorga_permiso(consulta, archivo, leer).
+rol_otorga_permiso(consulta, directorio, leer).
 
 rol_otorga_permiso(administrador, archivo, leer).
 rol_otorga_permiso(administrador, archivo, escribir).
@@ -31,60 +53,61 @@ rol_otorga_permiso(administrador, directorio, leer).
 rol_otorga_permiso(administrador, directorio, escribir).
 rol_otorga_permiso(administrador, directorio, borrar).
 
-% Archivos y directorios existentes
+% Archivos y directorios existentes en el servidor del Tecnológico
 atributo_recurso('/', directorio).
-atributo_recurso('ruta', directorio).
-atributo_recurso('ruta/datos', directorio).
-atributo_recurso('ruta/backup', directorio).
-atributo_recurso('ruta/scripts', directorio).
-atributo_recurso('ruta/config.txt', archivo).
-atributo_recurso('ruta/datos/reporte.csv', archivo).
-atributo_recurso('ruta/datos/clientes.db', archivo).
-atributo_recurso('ruta/datos/temporal.log', archivo).
-atributo_recurso('ruta/backup/reporte_bak.csv', archivo).
-atributo_recurso('ruta/scripts/limpieza.sh', archivo).
-atributo_recurso('ruta/scripts/respaldo.sh', archivo).
+atributo_recurso('servidor_tec', directorio).
+atributo_recurso('servidor_tec/datos', directorio).
+atributo_recurso('servidor_tec/respaldos', directorio).
+atributo_recurso('servidor_tec/scripts', directorio).
+atributo_recurso('servidor_tec/config_servidor.txt', archivo).
+atributo_recurso('servidor_tec/datos/reporte_mantenimiento.csv', archivo).
+atributo_recurso('servidor_tec/datos/base_datos_institucional.db', archivo).
+atributo_recurso('servidor_tec/datos/registro_temporal_servidor.log', archivo).
+atributo_recurso('servidor_tec/respaldos/reporte_mantenimiento_bak.csv', archivo).
+atributo_recurso('servidor_tec/scripts/script_limpieza.sh', archivo).
+atributo_recurso('servidor_tec/scripts/script_respaldos.sh', archivo).
 
 % Jerarquía de directorios
-directorio_padre('ruta', '/').
-directorio_padre('ruta/datos', 'ruta').
-directorio_padre('ruta/backup', 'ruta').
-directorio_padre('ruta/scripts', 'ruta').
-directorio_padre('ruta/config.txt', 'ruta').
-directorio_padre('ruta/datos/reporte.csv', 'ruta/datos').
-directorio_padre('ruta/datos/clientes.db', 'ruta/datos').
-directorio_padre('ruta/datos/temporal.log', 'ruta/datos').
-directorio_padre('ruta/backup/reporte_bak.csv', 'ruta/backup').
-directorio_padre('ruta/scripts/limpieza.sh', 'ruta/scripts').
-directorio_padre('ruta/scripts/respaldo.sh', 'ruta/scripts').
+directorio_padre('servidor_tec', '/').
+directorio_padre('servidor_tec/datos', 'servidor_tec').
+directorio_padre('servidor_tec/respaldos', 'servidor_tec').
+directorio_padre('servidor_tec/scripts', 'servidor_tec').
+directorio_padre('servidor_tec/config_servidor.txt', 'servidor_tec').
+directorio_padre('servidor_tec/datos/reporte_mantenimiento.csv', 'servidor_tec/datos').
+directorio_padre('servidor_tec/datos/base_datos_institucional.db', 'servidor_tec/datos').
+directorio_padre('servidor_tec/datos/registro_temporal_servidor.log', 'servidor_tec/datos').
+directorio_padre('servidor_tec/respaldos/reporte_mantenimiento_bak.csv', 'servidor_tec/respaldos').
+directorio_padre('servidor_tec/scripts/script_limpieza.sh', 'servidor_tec/scripts').
+directorio_padre('servidor_tec/scripts/script_respaldos.sh', 'servidor_tec/scripts').
 
 % Niveles de criticidad (alta, media, baja)
 criticidad('/', alta).
-criticidad('ruta', alta).
-criticidad('ruta/datos', media).
-criticidad('ruta/backup', media).
-criticidad('ruta/scripts', media).
-criticidad('ruta/config.txt', alta).
-criticidad('ruta/datos/reporte.csv', media).
-criticidad('ruta/datos/clientes.db', media).
-criticidad('ruta/datos/temporal.log', baja).
-criticidad('ruta/backup/reporte_bak.csv', media).
-criticidad('ruta/scripts/limpieza.sh', media).
-criticidad('ruta/scripts/respaldo.sh', baja).
+criticidad('servidor_tec', alta).
+criticidad('servidor_tec/datos', media).
+criticidad('servidor_tec/respaldos', media).
+criticidad('servidor_tec/scripts', media).
+criticidad('servidor_tec/config_servidor.txt', alta).
+criticidad('servidor_tec/datos/reporte_mantenimiento.csv', media).
+criticidad('servidor_tec/datos/base_datos_institucional.db', media).
+criticidad('servidor_tec/datos/registro_temporal_servidor.log', baja).
+criticidad('servidor_tec/respaldos/reporte_mantenimiento_bak.csv', media).
+criticidad('servidor_tec/scripts/script_limpieza.sh', media).
+criticidad('servidor_tec/scripts/script_respaldos.sh', baja).
 
 % Archivos que cuentan con respaldo
-tiene_respaldo('ruta/datos/reporte.csv').
+tiene_respaldo('servidor_tec/datos/reporte_mantenimiento.csv').
 
 % Archivos ejecutables y qué recurso modifican al ejecutarse
-es_ejecutable('ruta/scripts/limpieza.sh').
-es_ejecutable('ruta/scripts/respaldo.sh').
-script_modifica('ruta/scripts/limpieza.sh', 'ruta/config.txt').
-script_modifica('ruta/scripts/respaldo.sh', 'ruta/backup/reporte_bak.csv').
+es_ejecutable('servidor_tec/scripts/script_limpieza.sh').
+es_ejecutable('servidor_tec/scripts/script_respaldos.sh').
+script_modifica('servidor_tec/scripts/script_limpieza.sh', 'servidor_tec/config_servidor.txt').
+script_modifica('servidor_tec/scripts/script_respaldos.sh', 'servidor_tec/respaldos/reporte_mantenimiento_bak.csv').
 
-% Denegaciones explícitas (Deny Overrides)
-denegar_acceso(agente_codigo, 'ruta/config.txt', escribir).
-denegar_acceso(agente_codigo, 'ruta/config.txt', borrar).
-denegar_acceso(agente_codigo, 'ruta/config.txt', trasladar).
+% Denegaciones explícitas (Deny Overrides): el técnico no puede tocar la
+% configuración del servidor
+denegar_acceso(tecnico_mantenimiento, 'servidor_tec/config_servidor.txt', escribir).
+denegar_acceso(tecnico_mantenimiento, 'servidor_tec/config_servidor.txt', borrar).
+denegar_acceso(tecnico_mantenimiento, 'servidor_tec/config_servidor.txt', trasladar).
 
 
 % --- 2. REGLAS DE INFERENCIA ---
@@ -198,14 +221,16 @@ acciones_seguras(Agente, Recurso, Lista) :-
 % consecuencias deducidas.
 
 /*
-?- evaluar_accion(agente_codigo, 'ruta/datos/reporte.csv', leer, R).        % R = exito
-?- evaluar_accion(agente_codigo, 'ruta/config.txt', escribir, R).           % R = error_permiso
-?- evaluar_accion(agente_admin, 'ruta/config.txt', escribir, R).            % R = alerta_critica
-?- evaluar_accion(agente_codigo, 'ruta/datos/reporte.csv', borrar, R).      % R = exito
-?- evaluar_accion(agente_codigo, 'ruta/datos/clientes.db', borrar, R).      % R = alerta_critica
-?- evaluar_accion(agente_codigo, 'ruta/scripts/limpieza.sh', ejecutar, R).  % R = alerta_critica
-?- evaluar_accion(agente_codigo, 'ruta/scripts/respaldo.sh', ejecutar, R).  % R = exito
-?- evaluar_accion(agente_codigo, 'ruta/datos', borrar, R).                  % R = error_permiso
-?- puede_ejecutar(agente_codigo, origen_destino('ruta/config.txt', 'ruta/backup/reporte_bak.csv'), copiar).  % true
-?- acciones_seguras(agente_codigo, 'ruta/datos/temporal.log', L).          % L = [leer, escribir, borrar]
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/datos/reporte_mantenimiento.csv', leer, R).        % R = exito
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/config_servidor.txt', escribir, R).           % R = error_permiso
+?- evaluar_accion(administrador_servidor, 'servidor_tec/config_servidor.txt', escribir, R).            % R = alerta_critica
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/datos/reporte_mantenimiento.csv', borrar, R).      % R = exito
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/datos/base_datos_institucional.db', borrar, R).      % R = alerta_critica
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/scripts/script_limpieza.sh', ejecutar, R).  % R = alerta_critica
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/scripts/script_respaldos.sh', ejecutar, R).  % R = exito
+?- evaluar_accion(tecnico_mantenimiento, 'servidor_tec/datos', borrar, R).                  % R = error_permiso
+?- puede_ejecutar(tecnico_mantenimiento, origen_destino('servidor_tec/config_servidor.txt', 'servidor_tec/respaldos/reporte_mantenimiento_bak.csv'), copiar).  % true
+?- evaluar_accion(personal_consulta, 'servidor_tec/datos/reporte_mantenimiento.csv', leer, R).    % R = exito
+?- evaluar_accion(personal_consulta, 'servidor_tec/datos/reporte_mantenimiento.csv', borrar, R).  % R = error_permiso
+?- acciones_seguras(tecnico_mantenimiento, 'servidor_tec/datos/registro_temporal_servidor.log', L).          % L = [leer, escribir, borrar]
 */

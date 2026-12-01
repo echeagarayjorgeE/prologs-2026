@@ -4,6 +4,24 @@
 // programación funcional, asegurando la inmutabilidad del sistema.
 //
 // Ejecutar con: node proyecto_funcional.js
+//
+// Caso hipotético: Servidor del Tecnológico (universidad)
+// El Departamento de Sistemas del Tecnológico usa un agente de IA para dar
+// mantenimiento al servidor institucional. El agente debe respetar los permisos
+// de cada rol y no poner en riesgo archivos críticos del servidor.
+//
+//   Agentes (roles)
+//   tecnico_mantenimiento   -> Técnico de mantenimiento
+//   personal_consulta       -> Personal de consulta
+//   administrador_servidor  -> Administrador del servidor
+//
+//   Recursos (carpeta servidor_tec/)
+//   config_servidor.txt              -> Archivo de configuración del servidor
+//   datos/base_datos_institucional.db -> Base de datos institucional
+//   datos/reporte_mantenimiento.csv  -> Reporte o registro de mantenimiento
+//   datos/registro_temporal_servidor.log -> Registro temporal del servidor
+//   scripts/script_limpieza.sh       -> Script de limpieza
+//   scripts/script_respaldos.sh      -> Script de respaldos
 
 
 // Definición del Estado Inmutable: Los estudiantes definirán el entorno (archivos,
@@ -20,21 +38,29 @@ const congelar = (obj) => {
 
 const estadoInicial = congelar({
   archivos: {
-    "ruta/config.txt":          { criticidad: "alta",  contenido: "puerto=8080" },
-    "ruta/datos/reporte.csv":   { criticidad: "media", contenido: "ventas,100" },
-    "ruta/datos/clientes.db":   { criticidad: "media", contenido: "clientes" },
-    "ruta/datos/temporal.log":  { criticidad: "baja",  contenido: "log" },
-    "ruta/scripts/limpieza.sh": { criticidad: "media", contenido: "rm config", modifica: "ruta/config.txt" },
-    "ruta/scripts/respaldo.sh": { criticidad: "baja",  contenido: "cp reporte", modifica: "ruta/backup/reporte_bak.csv" },
+    // Archivo de configuración del servidor
+    "servidor_tec/config_servidor.txt":          { criticidad: "alta",  contenido: "servidor=tec.edu.mx;puerto=8080" },
+    // Reporte o registro de mantenimiento
+    "servidor_tec/datos/reporte_mantenimiento.csv":   { criticidad: "media", contenido: "fecha,equipo,estado;2026-11-30,lab_computo_A,ok" },
+    // Base de datos institucional (alumnos, docentes y personal)
+    "servidor_tec/datos/base_datos_institucional.db":   { criticidad: "media", contenido: "alumnos,docentes,personal" },
+    // Registro temporal del servidor
+    "servidor_tec/datos/registro_temporal_servidor.log":  { criticidad: "baja",  contenido: "arranque del servidor OK" },
+    // Script de limpieza (toca la configuración del servidor)
+    "servidor_tec/scripts/script_limpieza.sh": { criticidad: "media", contenido: "rm config", modifica: "servidor_tec/config_servidor.txt" },
+    // Script de respaldos (copia el reporte de mantenimiento)
+    "servidor_tec/scripts/script_respaldos.sh": { criticidad: "baja",  contenido: "cp reporte", modifica: "servidor_tec/respaldos/reporte_mantenimiento_bak.csv" },
   },
-  respaldos: ["ruta/datos/reporte.csv"],
-permisos: {
-  agente_codigo: ["leer", "escribir", "ejecutar", "borrar"],
-  agente_lector: ["leer"],
-  agente_admin: ["leer", "escribir", "ejecutar", "borrar"],
-},
+  respaldos: ["servidor_tec/datos/reporte_mantenimiento.csv"],
+  permisos: {
+    tecnico_mantenimiento: ["leer", "escribir", "ejecutar", "borrar"], // Técnico de mantenimiento
+    personal_consulta: ["leer"],                                   // Personal de consulta
+    administrador_servidor:  ["leer", "escribir", "ejecutar", "borrar"], // Administrador del servidor
+  },
+  // El técnico no puede tocar la configuración del servidor; el admin sí tiene
+  // permiso, pero aun así recibe una Alerta Crítica por ser un archivo de criticidad alta.
   denegaciones: {
-    agente_codigo: { "ruta/config.txt": ["escribir", "borrar"] },
+    tecnico_mantenimiento: { "servidor_tec/config_servidor.txt": ["escribir", "borrar"] },
   },
 });
 
@@ -60,6 +86,9 @@ const esCritico = (estado, ruta) =>
 
 const tieneRespaldo = (estado, ruta) => estado.respaldos.includes(ruta);
 
+const esEjecutable = (estado, ruta) =>
+  existe(estado, ruta) && "modifica" in estado.archivos[ruta];
+
 // Función de orden superior: recibe la regla de riesgo y la transformación del estado,
 // y devuelve la "acción-función" del agente.
 const crearAccion = (nombre, hayRiesgo, transformar) => (estado, tarea) => {
@@ -70,6 +99,9 @@ const crearAccion = (nombre, hayRiesgo, transformar) => (estado, tarea) => {
 
   if (!tienePermiso(estado, agente, nombre, ruta))
     return { resultado: ERROR_PERMISO, mensaje: `${agente} no puede ${nombre} ${ruta}`, estado };
+
+  if (nombre === "ejecutar" && !esEjecutable(estado, ruta))
+    return { resultado: ERROR_PERMISO, mensaje: `${ruta} no es ejecutable`, estado };
 
   if (hayRiesgo(estado, tarea))
     return { resultado: ALERTA_CRITICA, mensaje: `${nombre} ${ruta} bloqueado por riesgo`, estado };
@@ -126,17 +158,25 @@ const ejecutar = crearAccion(
 );
 
 
+// Se exportan las funciones para poder probarlas desde pruebas_funcional.js
+module.exports = { estadoInicial, leer, escribir, borrar, ejecutar, EXITO, ERROR_PERMISO, ALERTA_CRITICA };
+
+
 // --- SIMULACIÓN ---
+// Solo corre cuando se ejecuta este archivo directamente (node proyecto_funcional.js)
+if (require.main === module) {
 
 const tareas = [
-  { accion: leer,     agente: "agente_codigo", ruta: "ruta/datos/reporte.csv" },
-  { accion: escribir, agente: "agente_codigo", ruta: "ruta/config.txt", contenido: "puerto=9090" },
-  { accion: escribir, agente: "agente_codigo", ruta: "ruta/datos/reporte.csv", contenido: "ventas,200" },
-  { accion: borrar,   agente: "agente_codigo", ruta: "ruta/datos/clientes.db" },
-  { accion: borrar,   agente: "agente_codigo", ruta: "ruta/datos/temporal.log" },
-  { accion: ejecutar, agente: "agente_codigo", ruta: "ruta/scripts/limpieza.sh" },
-  { accion: ejecutar, agente: "agente_codigo", ruta: "ruta/scripts/respaldo.sh" },
-  { accion: borrar,   agente: "agente_lector", ruta: "ruta/datos/reporte.csv" },
+  { accion: leer,     agente: "tecnico_mantenimiento", ruta: "servidor_tec/datos/reporte_mantenimiento.csv" },
+  { accion: escribir, agente: "tecnico_mantenimiento", ruta: "servidor_tec/config_servidor.txt", contenido: "puerto=9090" },
+  { accion: escribir, agente: "tecnico_mantenimiento", ruta: "servidor_tec/datos/reporte_mantenimiento.csv", contenido: "fecha,equipo,estado;2026-12-01,lab_computo_B,ok" },
+  { accion: borrar,   agente: "tecnico_mantenimiento", ruta: "servidor_tec/datos/base_datos_institucional.db" },
+  { accion: borrar,   agente: "tecnico_mantenimiento", ruta: "servidor_tec/datos/registro_temporal_servidor.log" },
+  { accion: ejecutar, agente: "tecnico_mantenimiento", ruta: "servidor_tec/scripts/script_limpieza.sh" },
+  { accion: ejecutar, agente: "tecnico_mantenimiento", ruta: "servidor_tec/scripts/script_respaldos.sh" },
+  { accion: borrar,   agente: "personal_consulta", ruta: "servidor_tec/datos/reporte_mantenimiento.csv" },
+  { accion: leer,     agente: "administrador_servidor",  ruta: "servidor_tec/datos/base_datos_institucional.db" },
+  { accion: escribir, agente: "administrador_servidor",  ruta: "servidor_tec/config_servidor.txt", contenido: "servidor=tec.edu.mx;puerto=9090" },
 ];
 
 // reduce encadena las tareas: cada una recibe el estado que dejó la anterior
@@ -148,38 +188,13 @@ const { estado: estadoFinal, bitacora } = tareas.reduce(
   { estado: estadoInicial, bitacora: [] }
 );
 
-console.log("BITÁCORA DEL AGENTE");
+console.log("BITÁCORA DEL AGENTE DE IA - SERVIDOR DEL TECNOLÓGICO");
 bitacora.forEach((linea, i) => console.log(`${i + 1}. ${linea}`));
 
 console.log("\nINMUTABILIDAD");
 console.log("Archivos en el estado inicial:", Object.keys(estadoInicial.archivos).length);
 console.log("Archivos en el estado final:  ", Object.keys(estadoFinal.archivos).length);
-console.log("reporte.csv inicial:", estadoInicial.archivos["ruta/datos/reporte.csv"].contenido);
-console.log("reporte.csv final:  ", estadoFinal.archivos["ruta/datos/reporte.csv"].contenido);
+console.log("Reporte de mantenimiento inicial:", estadoInicial.archivos["servidor_tec/datos/reporte_mantenimiento.csv"].contenido);
+console.log("Reporte de mantenimiento final:  ", estadoFinal.archivos["servidor_tec/datos/reporte_mantenimiento.csv"].contenido);
 console.log("¿El estado inicial sigue congelado?", Object.isFrozen(estadoInicial.archivos));
-console.log("\nPRUEBA COMPARATIVA 1");
-
-const pruebaAdmin = escribir(estadoInicial, {agente: "agente_admin",ruta: "ruta/config.txt",contenido: "puerto=9090",});
-
-console.log("Resultado:", pruebaAdmin.resultado);
-console.log("Mensaje:", pruebaAdmin.mensaje);
-
-console.log("\nPRUEBA COMPARATIVA 2");
-
-const pruebaBorrarRespaldo = borrar(estadoInicial, {
-  agente: "agente_codigo",
-  ruta: "ruta/datos/reporte.csv",
-});
-
-console.log("Resultado:", pruebaBorrarRespaldo.resultado);
-console.log("Mensaje:", pruebaBorrarRespaldo.mensaje);
-
-console.log(
-  "¿El archivo existe en el nuevo estado?",
-  existe(pruebaBorrarRespaldo.estado, "ruta/datos/reporte.csv")
-);
-
-console.log(
-  "¿El archivo sigue existiendo en el estado original?",
-  existe(estadoInicial, "ruta/datos/reporte.csv")
-);
+}
